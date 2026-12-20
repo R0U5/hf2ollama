@@ -8,6 +8,7 @@ unit-testable.
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -66,6 +67,16 @@ class ResolvedInput:
     resolved: bool = False
 
 
+def converter_python(cfg: "Config") -> str:
+    """Interpreter used to run llama.cpp's convert_hf_to_gguf.py.
+
+    That script needs torch in its own environment, which may differ from
+    the hf2ollama environment (especially for pipx/uvx installs). Override
+    with --convert-python when needed.
+    """
+    return cfg.convert_python or sys.executable
+
+
 @dataclass
 class Config:
     """Fully-derived run configuration."""
@@ -82,6 +93,10 @@ class Config:
     llama_cpp_dir: Path | None
     keep_fp16: bool
     state_file: Path
+    # Interpreter used to run llama.cpp's convert_hf_to_gguf.py (it needs
+    # torch). Defaults to the hf2ollama interpreter; pass this when the
+    # converter lives in a different Python environment.
+    convert_python: str | None = None
     # plugin hooks (defaults provided in config.py:defaults())
     hf_api_factory: object | None = field(default=None, repr=False)
     is_hf: bool | None = None  # True/False/None(decide by shape)

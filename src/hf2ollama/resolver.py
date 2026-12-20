@@ -89,6 +89,9 @@ def resolve_input(
     display: "StepDisplay | None" = None,
 ) -> ResolvedInput:
     """Resolve the input and (for HF) download weights. Resumable via state."""
+    # A different input/quant/output/checkout must not reuse cached steps.
+    state.ensure_fingerprint(cfg)
+
     if cfg.is_hf is None:
         on_disk = Path(cfg.input_ref).is_dir()
         cfg.is_hf = (not on_disk) and looks_like_repo_id(cfg.input_ref)

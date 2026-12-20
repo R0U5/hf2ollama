@@ -55,7 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hf-token", default=None,
                    help="HF token; else reads HF_TOKEN env. For gated/private repos.")
     p.add_argument("--llama-cpp-dir", default=None,
-                   help="Directory containing convert_hf_to_gguf.py and llama-quantize.")
+                   help="Directory containing convert_hf_to_gguf.py and llama-quantize")
+    p.add_argument("--convert-python", default=None,
+                   help="Python interpreter for llama.cpp's convert_hf_to_gguf.py "
+                        "(it needs torch); default: the hf2ollama interpreter")
     p.add_argument("--keep-fp16", action="store_true",
                    help="Keep the intermediate fp16 GGUF after quantization.")
     p.add_argument("--state-file", default=None,
@@ -105,6 +108,7 @@ def derive_config(args: argparse.Namespace) -> Config:
         hf_token=token,
         llama_cpp_dir=llama_cpp_dir,
         keep_fp16=args.keep_fp16,
+        convert_python=args.convert_python,
         state_file=state_file,
     )
 
@@ -174,6 +178,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
 
+def _maybe_delete_fp16(cfg, fp16_path, quant_path) -> None:
+    """Remove the intermediate fp16 only when it is not the final artifact."""
+    if (cfg.keep_fp16 is False and fp16_path is not None
+            and quant_path != fp16_path and fp16_path.exists()):
+        fp16_path.unlink()
+
+
 def run(cfg: Config, console: Console, no_progress: bool = False) -> None:
     """Top-level driver. Streams progress to the terminal as a Live checklist."""
     if cfg.dry_run:
@@ -224,7 +235,9 @@ def run(cfg: Config, console: Console, no_progress: bool = False) -> None:
             raise
 
         if cfg.keep_fp16 is False and fp16_path is not None and fp16_path.exists():
-            fp16_path.unlink()
+            # For --quantize f16/f32 the fp16 file IS the final GGUF; never
+            # delete it just because the user did not ask to keep the intermediate.
+            _maybe_delete_fp16(cfg, fp16_path, quant_path)
 
         # Final summary panel
         sd.summary(
@@ -262,7 +275,8 @@ def _run_plain(cfg: Config, state, console: Console) -> None:
     if not cfg.skip_ollama_create:
         register_with_ollama(cfg, modelfile_path, state)
     if cfg.keep_fp16 is False and fp16_path is not None and fp16_path.exists():
-        fp16_path.unlink()
+        # Keep the fp16 when it is the final artifact (--quantize f16/f32).
+        _maybe_delete_fp16(cfg, fp16_path, quant_path)
     console.print(f"[green]Done.[/green] gguf={quant_path} modelfile={modelfile_path}")
 
 

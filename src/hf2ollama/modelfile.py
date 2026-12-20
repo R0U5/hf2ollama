@@ -151,6 +151,16 @@ def _license_block(license_text: str) -> str:
     return f'LICENSE """\n{safe}\n"""'
 
 
+def modelfile_path_for(cfg: "Config") -> Path:
+    """Canonical Modelfile path: <output-dir>/<modelfile-name>.Modelfile.
+
+    Do not use Path.with_suffix(): model ids legitimately contain dots
+    (e.g. Qwen2.5-7B-Instruct), and with_suffix would replace the last
+    dot-suffix instead of appending .Modelfile.
+    """
+    return cfg.output_dir / f"{cfg.modelfile_name}.Modelfile"
+
+
 def _write_modelfile(
     cfg: Config,
     resolved: ResolvedInput,
@@ -193,18 +203,17 @@ def _write_modelfile(
         lines.append("")
 
     text = "\n".join(lines).rstrip() + "\n"
-    modelfile = cfg.output_dir / cfg.modelfile_name
-    modelfile_path = modelfile.with_suffix(".Modelfile")
+    path = modelfile_path_for(cfg)
     cfg.output_dir.mkdir(parents=True, exist_ok=True)
     # Use the exact filename the flag doc implies: <modelfile-name>.Modelfile.
-    modelfile_path.write_text(text, encoding="utf-8")
-    return modelfile_path
+    path.write_text(text, encoding="utf-8")
+    return path
 
 
 def generate_modelfile(cfg: Config, resolved: ResolvedInput, quant_path: Path, state, display=None) -> Path:
     """Entry point. Resumable via state."""
 
-    modelfile_path = cfg.output_dir / f"{cfg.modelfile_name}.Modelfile"
+    modelfile_path = modelfile_path_for(cfg)
     if state.should_skip("modelfile", [modelfile_path]) and state.is_done("modelfile"):
         if display is not None:
             display.skipped("modelfile", str(modelfile_path))

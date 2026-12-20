@@ -36,6 +36,10 @@ class OllamaNotFoundError(Hf2OllamaError):
     """ollama binary could not be found on PATH."""
 
 
+class OllamaCreateError(Hf2OllamaError):
+    """`ollama create` exited non-zero (the GGUF/Modelfile may still be valid)."""
+
+
 class ResolveError(Hf2OllamaError):
     """Input could not be resolved (repo missing/gated, or not a model dir)."""
 

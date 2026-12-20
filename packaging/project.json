@@ -1,0 +1,26 @@
+{
+  "name": "hf2ollama",
+  "slug": "hf2ollama",
+  "app_id": "3cc90cb8-5afc-4c55-8aa9-4156090694d8",
+  "version": "0.1.0",
+  "repo": "https://github.com/R0U5/hf2ollama",
+  "stack": "python-cli",
+  "entry": "src/hf2ollama/cli.py",
+  "console_script": "hf2ollama",
+  "launcher_exe": "hf2ollama.exe",
+  "app_exe": "app\\hf2ollama-app.exe",
+  "console": true,
+  "icon": "packaging/assets/hf2ollama.ico",
+  "icon_source": null,
+  "accent": "#2563EB",
+  "gpu": false,
+  "network_at_install": false,
+  "publisher": "William Furtado",
+  "publisher_url": "https://github.com/R0U5",
+  "support_url": "https://github.com/R0U5/hf2ollama/issues",
+  "update_url": "https://github.com/R0U5/hf2ollama/releases/latest",
+  "runtime_paths": {
+    "logs": "%LOCALAPPDATA%\\hf2ollama\\logs"
+  },
+  "sign_cert": null
+}

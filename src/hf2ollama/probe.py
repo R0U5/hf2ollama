@@ -18,11 +18,10 @@ from __future__ import annotations
 
 import re
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import Config, ResolvedInput
+from .config import Config, ResolvedInput, converter_python
 from .errors import ConverterError, UnsupportedArchitectureError
 from .state import StateStore
 
@@ -106,7 +105,7 @@ def _prefer_allowlist(cfg: Config, model_dir: Path) -> ProbeResult | None:
     conv = ll_dir / "convert_hf_to_gguf.py"
     try:
         run = subprocess.run(
-            [sys.executable, str(conv), "--print-supported-models"],
+            [converter_python(cfg), str(conv), "--print-supported-models"],
             capture_output=True, text=True, timeout=180,
         )
     except subprocess.TimeoutExpired:
@@ -170,30 +169,33 @@ def _probe_by_execution(cfg: Config, model_dir: Path, state: StateStore) -> Prob
     """Detect unsupported architecture by running the converter and scraping stderr."""
     ll_dir = find_llama_cpp_dir(cfg)
     conv = ll_dir / "convert_hf_to_gguf.py"
-    # We do NOT pass --outfile: we just want the probe to either succeed (exit 0)
-    # or print 'Model X is not supported' on stderr (exit 1). To avoid writing a
-    # full GGUF, add --dry-run? --dry-run only prints a split plan for splitting;
-    # it still fully processes. We accept that this fallback is heavier and only
-    # reached when allow-list parsing failed.
+    cfg.output_dir.mkdir(parents=True, exist_ok=True)
+    # Probe into a throwaway file: a successful probe must not leave a full
+    # fp16 GGUF behind, and a failed probe must not leave a partial one.
+    probe_out = cfg.output_dir / f".{cfg.modelfile_name}.probe.gguf"
     cmd = [
-        sys.executable, str(conv),
+        converter_python(cfg), str(conv),
         str(model_dir),
         "--outtype", "f16",
-        "--outfile", str(cfg.fp16_gguf),
+        "--outfile", str(probe_out),
     ]
     try:
         run = subprocess.run(cmd, capture_output=True, text=True)
     except OSError as exc:
+        probe_out.unlink(missing_ok=True)
         raise ConverterError(f"failed to invoke {conv}: {exc}") from exc
+    finally:
+        probe_out.unlink(missing_ok=True)
 
     combined = (run.stdout or "") + "\n" + (run.stderr or "")
     unsupported = _UNSUPPORTED_RE.search(combined)
     if unsupported:
         arch = unsupported.group(1)
-        state.mark_done("probe", architecture=arch)
+        state.mark_failed("probe", reason=f"architecture {arch} is not supported")
         raise UnsupportedArchitectureError(arch)
     arch = model_architecture_name(model_dir)
     if run.returncode != 0:
+        state.mark_failed("probe", reason="converter probe failed")
         # Some other failure; surface stderr tail rather than guessing.
         raise ConverterError(
             f"{conv} failed during architecture probe.\n"

@@ -15,7 +15,7 @@ from pathlib import Path
 from rich.console import Console
 
 from .config import Config
-from .errors import OllamaNotFoundError
+from .errors import OllamaCreateError, OllamaNotFoundError
 
 console = Console()
 
@@ -60,14 +60,14 @@ def _run_create(cfg: Config, modelfile: Path) -> None:
         raise OllamaNotFoundError(f"failed to run 'ollama create': {exc}") from exc
 
     if proc.returncode != 0:
-        raise OllamaNotFoundError(
+        raise OllamaCreateError(
             f"'ollama create {cfg.ollama_name}' exited with code {proc.returncode}. "
             "See the streamed output above; the GGUF and Modelfile are already produced."
         )
 
 
 def register_with_ollama(cfg: Config, modelfile: Path, state, display=None) -> None:
-    """Entry point. Best-effort: missing ollama is a warning, not a failure."""
+    """Entry point. Missing ollama is a warning; a failed create is an error."""
 
     if cfg.skip_ollama_create:
         if display is not None:

@@ -4,5 +4,10 @@ __pycache__/
 .eggs/
 build/
 dist/
+packaging/dist/
+packaging/build/
+packaging/Output/
+packaging/installer.generated.iss
 .pytest_cache/
+.ruff_cache/
 *.egg

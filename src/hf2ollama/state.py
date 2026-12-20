@@ -126,6 +126,31 @@ class StateStore:
     def is_failed(self, key: str) -> bool:
         return self.step(key).get("status") == "failed"
 
+    def fingerprint(self, cfg) -> dict[str, object]:
+        """Identity of the run that produced the cached steps.
+
+        If any of these differ, cached steps cannot be reused: a different
+        input, quant, output dir, modelfile name, Ollama name, or llama.cpp
+        checkout would otherwise silently reuse stale artifacts.
+        """
+        return {
+            "input": cfg.input_ref,
+            "quant": str(cfg.quant).lower(),
+            "output_dir": str(cfg.output_dir.resolve()),
+            "modelfile_name": cfg.modelfile_name,
+            "ollama_name": cfg.ollama_name,
+            "skip_ollama_create": bool(cfg.skip_ollama_create),
+            "llama_cpp_dir": (str(cfg.llama_cpp_dir.resolve())
+                              if cfg.llama_cpp_dir is not None else None),
+        }
+
+    def ensure_fingerprint(self, cfg) -> None:
+        """Reset cached steps when the run fingerprint no longer matches."""
+        fp = self.fingerprint(cfg)
+        if self.data.get("fingerprint") != fp:
+            self.data = {"version": 1, "input": None, "steps": {}, "fingerprint": fp}
+            self.save()
+
     def should_skip(self, key: str, paths: list[Any]) -> bool:
         """Skip a step if it is done and every recorded artifact still exists."""
         if not self.is_done(key):

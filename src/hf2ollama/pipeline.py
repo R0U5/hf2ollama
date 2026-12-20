@@ -9,12 +9,11 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 from rich.console import Console
 
-from .config import Config, ResolvedInput, _normalize_quant
+from .config import Config, ResolvedInput, _normalize_quant, converter_python
 from .errors import ConverterError, QuantizeError
 from .probe import find_llama_cpp_dir
 
@@ -96,7 +95,7 @@ def convert_to_fp16(cfg: Config, resolved: ResolvedInput, state, display=None) -
 
     cfg.output_dir.mkdir(parents=True, exist_ok=True)
     cmd = [
-        sys.executable, str(conv),
+        converter_python(cfg), str(conv),
         str(model_dir),
         "--outfile", str(fp16_path),
         "--outtype", "f16",
@@ -113,6 +112,18 @@ def convert_to_fp16(cfg: Config, resolved: ResolvedInput, state, display=None) -
     if display is not None:
         display.done("convert_fp16", str(fp16_path))
     return fp16_path
+
+
+def quantize_env(ll_dir: Path | None) -> dict[str, str] | None:
+    """Build a child environment with llama.cpp's directory first on PATH.
+
+    Replacing PATH with only ll_dir would hide system tools; prepend instead.
+    """
+    if ll_dir is None:
+        return None
+    env = os.environ.copy()
+    env["PATH"] = str(ll_dir) + os.pathsep + env.get("PATH", "")
+    return env
 
 
 def quantize(cfg: Config, fp16_path: Path, state, display=None) -> Path:
@@ -146,9 +157,9 @@ def quantize(cfg: Config, fp16_path: Path, state, display=None) -> Path:
     cmd = [str(qbin), str(fp16_path), str(out_path), quant]
     if display is not None:
         display.start("quantize", f"llama-quantize {quant}")
-    # Windows: DLLs live alongside the exe — pass ll_dir in PATH so Popen finds them
+    # Windows: DLLs live alongside the exe — put ll_dir first on PATH.
     ll_dir = cfg.llama_cpp_dir
-    env = {"PATH": str(ll_dir)} if ll_dir is not None else None
+    env = quantize_env(ll_dir)
     _stream_subprocess(cmd, cfg.output_dir, "llama-quantize", env=env)
 
     if not out_path.is_file():
