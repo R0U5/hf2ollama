@@ -22,6 +22,7 @@ hiddenimports = [
     "requests",
     "rich",
     "tqdm",
+    "appdirs",
 ]
 
 a = Analysis(

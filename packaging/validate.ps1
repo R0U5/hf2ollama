@@ -106,6 +106,7 @@ if (Test-Path $spec) {
     Check "spec: console subsystem" ($s -match 'console\s*=\s*True')
     Check "spec: icon wired" ($s -match 'hf2ollama\.ico')
     Check "spec: hidden imports" ($s -match 'hiddenimports')
+    Check "spec: appdirs bundled" ($s -match '"appdirs"')
 }
 
 # ---------- asset generator ----------
@@ -145,6 +146,9 @@ if (Test-Path $build) {
     Check "build.ps1 builds PyInstaller app" ($b -match 'app\.spec')
     Check "build.ps1 builds Go launcher" ($b -match 'launcher\.go')
     Check "build.ps1 writes version.json" ($b -match 'version\.json')
+    $versionIdx = $b.IndexOf('version.json')
+    $selftestIdx = $b.IndexOf('launcher selftest')
+    Check "build.ps1 writes version.json before launcher selftest" ($versionIdx -gt 0 -and $selftestIdx -gt 0 -and $versionIdx -lt $selftestIdx)
 }
 
 # ---------- readme ----------

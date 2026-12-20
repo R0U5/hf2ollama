@@ -67,20 +67,8 @@ if ($SkipPayload) {
     }
 }
 
-# 3. native launcher
-Write-Host "[3/6] Go launcher..."
-if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
-    Write-Error "Go toolchain not found. Install Go (https://go.dev/dl/) and rebuild."
-    exit 1
-}
-go build -ldflags "-s -w" -o (Join-Path $DistDir "hf2ollama.exe") (Join-Path $PackagingDir "launcher.go")
-if ($LASTEXITCODE -ne 0) { Write-Error "Go launcher build failed"; exit 1 }
-Write-Host "[3/6] launcher selftest..."
-& (Join-Path $DistDir "hf2ollama.exe") --selftest
-if ($LASTEXITCODE -ne 0) { Write-Error "launcher --selftest failed"; exit 1 }
-
-# 4. version.json + user docs
-Write-Host "[4/6] version.json..."
+# 3. version.json + user docs (before launcher selftest, which reads it)
+Write-Host "[3/6] version.json..."
 $vj = @{
     app     = $AppName
     version = $Version
@@ -93,6 +81,18 @@ foreach ($doc in @("README.md", "LICENSE")) {
     if (Test-Path $src) { Copy-Item $src (Join-Path $DistDir $doc) -Force }
 }
 Copy-Item (Join-Path $PackagingDir "README.txt") (Join-Path $DistDir "README.txt") -Force
+
+# 4. native launcher
+Write-Host "[4/6] Go launcher..."
+if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+    Write-Error "Go toolchain not found. Install Go (https://go.dev/dl/) and rebuild."
+    exit 1
+}
+go build -ldflags "-s -w" -o (Join-Path $DistDir "hf2ollama.exe") (Join-Path $PackagingDir "launcher.go")
+if ($LASTEXITCODE -ne 0) { Write-Error "Go launcher build failed"; exit 1 }
+Write-Host "[4/6] launcher selftest..."
+& (Join-Path $DistDir "hf2ollama.exe") --selftest
+if ($LASTEXITCODE -ne 0) { Write-Error "launcher --selftest failed"; exit 1 }
 
 # 5. Inno Setup installer
 Write-Host "[5/6] Inno Setup installer..."
