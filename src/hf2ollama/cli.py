@@ -276,3 +276,7 @@ def _human_size(path: Path) -> str:
             return f"{n:.1f} {unit}"
         n /= 1024
     return f"{n:.1f} PB"
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
