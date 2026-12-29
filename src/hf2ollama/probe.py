@@ -151,12 +151,17 @@ def probe_architecture(cfg: Config, resolved: ResolvedInput, state, display=None
         display.start("probe", "checking llama.cpp supported list")
     via_allowlist = _prefer_allowlist(cfg, model_dir)
     if via_allowlist is not None:
+        if not via_allowlist.supported:
+            # Fail HERE, not at conversion time: the whole point of the probe
+            # is to catch unsupported architectures before the user spends
+            # time on a full convert. Previously this returned supported=False
+            # and the pipeline sailed on into convert_fp16, where the converter
+            # would fail (or worse, half-convert) minutes later.
+            state.mark_failed("probe", reason=f"architecture {via_allowlist.architecture!r} not in llama.cpp supported list")
+            raise UnsupportedArchitectureError(via_allowlist.architecture)
         state.mark_done("probe", architecture=via_allowlist.architecture)
         if display is not None:
-            if via_allowlist.supported:
-                display.done("probe", via_allowlist.architecture or "(supported)")
-            else:
-                display.done("probe", f"{via_allowlist.architecture} (NOT in allowlist)")
+            display.done("probe", via_allowlist.architecture or "(supported)")
         return via_allowlist
 
     # Fallback: run converter on a tiny/real dir and detect error on stderr.
