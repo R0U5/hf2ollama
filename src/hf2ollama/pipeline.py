@@ -65,7 +65,11 @@ def _stream_subprocess(cmd: list[str], cwd: Path, label: str, env: dict[str, str
         line = line.rstrip("\n")
         lines.append(line)
         if line.strip():
-            console.print(line)
+            # Engine output may contain model-derived text (chat templates,
+            # tokenizer names) with rich markup lookalikes like "[INST]".
+            # Escape it: raw printing here crashed on MarkupError mid-run and
+            # truncated the GGUF conversion (observed with Llama templates).
+            console.print(line, markup=False, highlight=False)
     proc.wait()
     if proc.returncode != 0:
         tail = "\n".join(lines[-60:])

@@ -54,7 +54,7 @@ def _run_create(cfg: Config, modelfile: Path) -> None:
         for line in proc.stdout:
             line = line.rstrip("\n")
             if line.strip():
-                console.print(line)
+                console.print(line, markup=False, highlight=False)
         proc.wait()
     except OSError as exc:
         raise OllamaNotFoundError(f"failed to run 'ollama create': {exc}") from exc
