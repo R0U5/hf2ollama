@@ -15,7 +15,7 @@ from pathlib import Path
 from rich.console import Console
 
 from .config import Config
-from .errors import OllamaNotFoundError
+from .errors import OllamaCreateError, OllamaNotFoundError
 
 console = Console()
 
@@ -60,7 +60,7 @@ def _run_create(cfg: Config, modelfile: Path) -> None:
         raise OllamaNotFoundError(f"failed to run 'ollama create': {exc}") from exc
 
     if proc.returncode != 0:
-        raise OllamaNotFoundError(
+        raise OllamaCreateError(
             f"'ollama create {cfg.ollama_name}' exited with code {proc.returncode}. "
             "See the streamed output above; the GGUF and Modelfile are already produced."
         )
@@ -88,8 +88,11 @@ def register_with_ollama(cfg: Config, modelfile: Path, state, display=None) -> N
         if display is not None:
             display.done("ollama_create", cfg.ollama_name)
     except OllamaNotFoundError as exc:
-        # Missing ollama: warn and continue (do not fail).
+        # Missing ollama binary: warn and continue (do not fail).
         _warn_missing(cfg, modelfile, str(exc))
         state.mark_skipped("ollama_create", name=cfg.ollama_name, reason="ollama not found on PATH")
         if display is not None:
             display.skipped("ollama_create", "ollama not on PATH")
+    # OllamaCreateError is intentionally NOT caught: a failed registration is
+    # a real failure. It propagates to the CLI, which renders an error panel
+    # and returns non-zero. The GGUF + Modelfile remain on disk.

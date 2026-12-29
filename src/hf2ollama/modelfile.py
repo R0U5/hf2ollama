@@ -138,17 +138,38 @@ def _license(model_dir: Path) -> str | None:
 
 
 def _template_block(template: str) -> str:
-    """Wrap template for TEMPLATE \"\"\"...\"\"\" without mangling internal quotes."""
-    # Rich/Modelfile uses triple-double-quote; escape a lone closing sequence.
-    # Ollama TEMPLATE can use single quotes or triple quotes. We use the
-    # triple-double-quote form and defensively escape any `"""` in content.
-    safe = template.replace('"""', '\\"\\"\\"')
-    return f'TEMPLATE """{safe}"""'
+    """Wrap template for the Modelfile's triple-double-quote form.
+
+    The ollama Modelfile parser (parser/parser.go, `unquote`) performs NO escape
+    processing inside quoted values: backslashes are literal characters, and a
+    triple-quote sequence inside the value terminates the quoted string early. So
+    escaping triple quotes as backslash-escaped quotes (the old behavior) protected
+    nothing -- it just injected literal backslashes into every chat template
+    containing a quote triple (Gemma and several other families ship those).
+
+    A template containing triple quotes cannot be represented in this form at all, so
+    we say so loudly instead of emitting a corrupted template. (Ollama itself
+    has the same limitation: its own quote() emits a naive triple-quoted value even
+    when s contains quotes.)
+    """
+    if '"""' in template:
+        raise ConverterError(
+            "the model's chat template contains a triple-quote sequence that the "
+            "Ollama Modelfile format cannot represent; the generated Modelfile "
+            "would carry a corrupted chat template. Workaround: register the GGUF "
+            "with a hand-edited Modelfile, or serve the GGUF through llama.cpp / "
+            "the Ollama API with the template applied client-side."
+        )
+    return f'TEMPLATE """{template}"""'
 
 
 def _license_block(license_text: str) -> str:
-    safe = license_text.replace('"""', '\\"\\"\\"')
+    # Same no-escape reality as TEMPLATE: backslashes are literal and a triple
+    # quote inside the value would end the block early. Licenses essentially
+    # never contain it; substitute a safe lookalike rather than corrupt the file.
+    safe = license_text.replace('"""', '\u201d\u201d\u201d')
     return f'LICENSE """\n{safe}\n"""'
+
 
 
 def _write_modelfile(

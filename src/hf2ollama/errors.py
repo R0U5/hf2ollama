@@ -36,6 +36,14 @@ class OllamaNotFoundError(Hf2OllamaError):
     """ollama binary could not be found on PATH."""
 
 
+class OllamaCreateError(Hf2OllamaError):
+    """`ollama create` ran but failed (non-zero exit).
+
+    Distinct from OllamaNotFoundError: the binary EXISTS, registration was
+    attempted, and it failed. This must NOT be downgraded to a warning.
+    """
+
+
 class ResolveError(Hf2OllamaError):
     """Input could not be resolved (repo missing/gated, or not a model dir)."""
 
